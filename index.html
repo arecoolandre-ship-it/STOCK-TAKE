@@ -322,8 +322,10 @@ function openK(sku){const rec=recsK().find(r=>nk(r.sku)===nk(sku)),m=items().fin
  $('#kpanel').innerHTML=`<div class="card"><h3>${esc(m.nama)}</h3><div class="mut">${esc(m.sku)} · ${esc($('#kl').value)}</div>
  <div class="msg">Tercatat sekarang: <b>${esc(rec['hitungan awal'])}</b> = ${fmt(cur)} ${esc(m.base)}</div><p class="mut">Jumlah yang dikurangi:</p>`+
  u.map((x,i)=>`<div class="uom"><label>${esc(x.u)}</label><input class="ki" data-i="${i}" type="number" inputmode="decimal" min="0" placeholder="0"></div>`).join('')+
- `<div class="tot" id="ktot"></div><p class="mut">Alasan (opsional)</p><input id="kalasan" placeholder="misal: rusak, retur" autocomplete="off"><div class="row" style="margin-top:12px"><button id="kok">Simpan pengurangan</button><button class="g" id="kno">Batal</button></div></div>`;
- document.querySelectorAll('.ki').forEach(e=>e.oninput=calcK);$('#kno').onclick=()=>{$('#kpanel').innerHTML='';kCur=null};$('#kok').onclick=saveK;calcK();$('#kpanel').scrollIntoView({behavior:'smooth'})}
+ `<div class="tot" id="ktot"></div><p class="mut">Alasan (opsional)</p><input id="kalasan" placeholder="misal: rusak, retur" autocomplete="off"><div class="row" style="margin-top:12px"><button id="kok">Simpan pengurangan</button><button class="g" id="kno">Batal</button></div>
+ <hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><button class="r" id="khp">Hapus seluruh hitungan barang ini</button>
+ <div id="khbox" class="hidden"><p class="mut">Semua catatan ${esc(m.nama)} di ${esc($('#kl').value)} dihapus dari daftar dan dipindah ke tab ARSIP. Perlu kunci.</p><input id="khkey" type="password" placeholder="Masukkan kunci" autocomplete="off"><div class="row" style="margin-top:10px"><button class="r" id="khok">Hapus sekarang</button></div></div></div>`;
+ document.querySelectorAll('.ki').forEach(e=>e.oninput=calcK);$('#kno').onclick=()=>{$('#kpanel').innerHTML='';kCur=null};$('#kok').onclick=saveK;$('#khp').onclick=()=>{$('#khbox').classList.toggle('hidden');$('#khkey').focus()};$('#khok').onclick=hapusK;calcK();$('#kpanel').scrollIntoView({behavior:'smooth'})}
 const kq=()=>[...document.querySelectorAll('.ki')].map(e=>+e.value||0);
 function calcK(){const q=kq(),red=q.reduce((s,x,i)=>s+x/kCur.u[i].p,0),sisa=kCur.cur-red;
  $('#ktot').innerHTML=sisa<-0.0001?`<span style="color:var(--bad)">Pengurangan melebihi jumlah tercatat.</span>`:`Sisa: ${esc(pecah(Math.max(0,Math.round(sisa*1e4)/1e4),kCur.u))} <span class="mut">(${fmt(Math.max(0,sisa))} ${esc(kCur.m.base)})</span>`}
@@ -335,6 +337,13 @@ async function saveK(){if(!kCur)return;if(!cfg.petugas){askNama(false);return}
  try{const j=await api({action:'kurang',sku:kCur.m.sku,nama:kCur.m.nama,lokasi:$('#kl').value,petugas:cfg.petugas,kurang:red,hitungan:hit,uom:kCur.m.base,units:kCur.u,alasan:$('#kalasan').value.trim()});
   if(j.hitungan===undefined)return alert(j.error||'Script belum versi terbaru. Lakukan Deploy > New version di Apps Script.');
   alert('Pengurangan tersimpan. Sisa sekarang: '+j.hitungan)}catch(e){return alert('Gagal terkirim. Cek koneksi dan coba lagi.')}
+ $('#kpanel').innerHTML='';kCur=null;await loadDaftar();renderK()}
+async function hapusK(){if(!kCur)return;if(!cfg.petugas){askNama(false);return}
+ const key=$('#khkey').value;if(!key)return alert('Masukkan kunci dulu.');
+ if(!confirm(`HAPUS seluruh hitungan ${kCur.m.nama} di ${$('#kl').value} (tercatat ${kCur.rec['hitungan awal']})?\nData dipindah ke tab ARSIP dan hilang dari daftar.`))return;
+ try{const j=await api({action:'hapus',key,sku:kCur.m.sku,lokasi:$('#kl').value,petugas:cfg.petugas,alasan:$('#kalasan')?$('#kalasan').value.trim():''});
+  if(j.hapus===undefined)return alert(j.error||'Script belum versi terbaru. Lakukan Deploy > New version di Apps Script.');
+  alert('Terhapus: '+j.hapus+' catatan dipindah ke tab ARSIP.')}catch(e){return alert('Gagal terkirim. Cek koneksi dan coba lagi.')}
  $('#kpanel').innerHTML='';kCur=null;await loadDaftar();renderK()}
 $('#kl').onchange=()=>{$('#kpanel').innerHTML='';kCur=null;renderK()};$('#kq').oninput=renderK;$('#khits').onclick=e=>{const x=e.target.closest('.hit');if(x)openK(x.dataset.s)};
 $('#simSel').value=cfg.ketat||'normal';$('#simSel').onchange=()=>{cfg.ketat=$('#simSel').value;S('cfg3',cfg)};
